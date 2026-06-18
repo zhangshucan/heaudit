@@ -1,0 +1,30 @@
+# 河审 Heaudit 自身合规配置 — 吃自己的狗粮
+# 类型: Python CLI 工具（非微信小程序）
+# 使用: heaudit check -v
+
+project:
+  name: 河审 Heaudit
+  type: tool
+  category: tool
+  description: 微信小程序生态首个开源合规审计引擎
+
+rules:
+  # 全局规则覆盖
+  pip_law:
+    privacy_policy_required:
+      enabled: false  # CLI工具无用户数据收集
+    data_retention:
+      enabled: false
+
+  ad_law:
+    extreme_words:
+      enabled: true  # 文档中不能有"最好/第一"等极限词
+
+  wechat_rules:
+    miniapp_required_files:
+      enabled: false  # 非小程序项目
+
+trust:
+  baseline:
+    author: 渐青信息技术工作室
+    repo: https://github.com/heaudit/heaudit
