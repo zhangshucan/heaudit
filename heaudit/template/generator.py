@@ -53,31 +53,10 @@ def generate_template(template_type: str, project_path: str, **overrides) -> str
     return output_path
 
 
-def auto_fix(project_path: str) -> list:
-    """自动修复：扫描→为可修复项生成模板→报告结果"""
-    from heaudit.scanner import Scanner
-    scanner = Scanner()
-    results = scanner.scan(project_path)
-
-    fix_map = {
-        "privacy_policy": "privacy",
-        "sitemap_exists": "sitemap",
-        "ai_label": "ai-label",
-        "medical_disclaimer": "disclaimer",
-        "privacy_agreement": "privacy",
-    }
-
-    fixed = []
-    for r in results:
-        if not r.passed and r.rule_id in fix_map:
-            try:
-                tmpl = fix_map[r.rule_id]
-                out = generate_template(tmpl, project_path)
-                fixed.append({"rule_id": r.rule_id, "template": tmpl, "output": out})
-            except Exception as e:
-                fixed.append({"rule_id": r.rule_id, "error": str(e)})
-
-    return {"total_results": len(results), "fixed": fixed, "auto_fixable": len(fixed)}
+def auto_fix(project_path: str) -> dict:
+    """自动修复：委托给 fixer.py 执行"""
+    from heaudit.fixer import auto_fix as _fix
+    return _fix(project_path)
 
 
 def list_templates() -> list:

@@ -3,6 +3,7 @@ if sys.platform == "win32":
     try: sys.stdout.reconfigure(encoding="utf-8")
     except: pass
 
+import os
 import click
 from heaudit.scanner import Scanner
 from heaudit.registry import RuleRegistry
@@ -43,6 +44,11 @@ def check(project, verbose, output_json, output_sarif):
         return
 
     click.echo(f"  通过 {len(passed)} | 硬阻断 {len(hard_blocks)} | 软阻断 {len(soft_blocks)} | 评分 {len(passed)*100//max(len(results),1)}/100")
+    if verbose:
+        sb = scanner.sandbox_status
+        click.echo(f"  🛡️ L0: {sb['l0_capability_gate']} | L1: {sb['l1_process_isolation']} | L2: {sb['l2_syscall_filter']} | L3: {sb['l3_audit_trail']}")
+        if sb.get("l0_skipped"):
+            click.echo(f"  ⚠️ L0跳过: {', '.join(sb['l0_skipped'])}")
     for r in hard_blocks:
         click.echo(f"  ❌ {r.rule_id} — {r.detail}")
         if verbose and r.provenance:
@@ -70,12 +76,13 @@ def fix(project, auto_mode):
         return
 
     result = auto_fix(project)
-    click.echo(f"扫描 {result['total_results']} 项 | 自动修复 {result['auto_fixable']} 项")
+    click.echo(f"可自动修复 {result['auto_fixable']} 类问题 | 修复 {len(result['fixed'])} 项 | 错误 {len(result['errors'])} 项")
     for item in result["fixed"]:
-        if "error" in item:
-            click.echo(f"  ❌ {item['rule_id']} — {item['error']}")
-        else:
-            click.echo(f"  ✅ {item['rule_id']} → {item['output']}")
+        click.echo(f"  ✅ [{item['rule_id']}] {item['file']} — {item['detail']}")
+    for item in result["errors"]:
+        click.echo(f"  ❌ [{item['rule_id']}] {item['error']}")
+    if result["fixed"]:
+        click.echo(f"\n📁 原文件备份至 .heaudit-backups/")
 
 
 @main.group()
