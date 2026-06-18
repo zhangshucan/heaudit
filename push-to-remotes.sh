@@ -1,13 +1,18 @@
 #!/bin/bash
 # ============================================================================
 # 河审 Heaudit — GitHub + Gitee 一键创建仓库 + 推送
-# 用法:
-#   GITEE_TOKEN=xxx GITHUB_TOKEN=xxx bash push-to-remotes.sh
-# 或手动输入:
-#   bash push-to-remotes.sh
 #
-# GitHub Token: Settings → Developer settings → Personal access tokens → repo
-# Gitee Token:  设置 → 私人令牌 → projects
+# 用法:
+#   1. 开 VPN
+#   2. GitHub: Settings → Developer settings → Personal access tokens → repo
+#   3. Gitee:  设置 → 私人令牌 → projects
+#   4. export GITHUB_TOKEN='ghp_xxx'
+#   5. export GITEE_TOKEN='xxx'
+#   6. bash push-to-remotes.sh
+#
+# 账号规划:
+#   GitHub: zhangshucan (个人) → 创建 heaudit 组织 → 仓库归属 heaudit/heaudit
+#   Gitee:  heaudit (直接注册) → heaudit/heaudit
 # ============================================================================
 set -euo pipefail
 
@@ -24,9 +29,13 @@ REPO_DESC="河审·全域合规审计引擎 — 微信小程序生态首个开�
 REPO_HOMEPAGE="https://warmmirrorapp.cn"
 REPO_TOPICS="compliance,china,wechat,miniapp,pipl,audit,cli,python"
 
+# ── 账号（可环境变量覆盖） ──
+GH_USER="${GH_USER:-zhangshucan}"      # GitHub 个人号
+GH_ORG="${GH_ORG:-heaudit}"            # GitHub 组织名
+GITEE_USER="${GITEE_USER:-heaudit}"    # Gitee 用户名
+
 log "河审 Heaudit — GitHub + Gitee 仓库初始化"
 
-# ── Token 检查 ──
 GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 GITEE_TOKEN="${GITEE_TOKEN:-}"
 
@@ -34,10 +43,11 @@ GITEE_TOKEN="${GITEE_TOKEN:-}"
 if [ -n "$GITHUB_TOKEN" ]; then
     log "创建 GitHub 仓库..."
 
+    # 尝试创建到 heaudit 组织（如果不存在则退回到个人号）
     CREATE_RESP=$(curl -s -w "\n%{http_code}" \
         -H "Authorization: token $GITHUB_TOKEN" \
         -H "Accept: application/vnd.github.v3+json" \
-        https://api.github.com/user/repos \
+        "https://api.github.com/orgs/$GH_ORG/repos" \
         -d "{
             \"name\": \"$REPO_NAME\",
             \"description\": \"$REPO_DESC\",
@@ -45,34 +55,59 @@ if [ -n "$GITHUB_TOKEN" ]; then
             \"private\": false,
             \"has_issues\": true,
             \"has_projects\": false,
-            \"has_wiki\": false,
-            \"topics\": [$(echo "$REPO_TOPICS" | sed 's/,/","/g; s/^/"/; s/$/"/')]
+            \"has_wiki\": false
         }")
 
     HTTP_CODE=$(echo "$CREATE_RESP" | tail -1)
     RESP_BODY=$(echo "$CREATE_RESP" | sed '$d')
 
     if [ "$HTTP_CODE" = "201" ]; then
-        GH_CLONE_URL=$(echo "$RESP_BODY" | python3 -c "import sys,json; print(json.load(sys.stdin)['ssh_url'])" 2>/dev/null)
-        log "GitHub 仓库创建成功: $GH_CLONE_URL"
+        GH_OWNER="$GH_ORG"
+        log "GitHub 仓库创建成功: $GH_ORG/$REPO_NAME"
     else
-        warn "GitHub 创建失败 (HTTP $HTTP_CODE): $(echo "$RESP_BODY" | head -c 200)"
-        warn "可能原因: 仓库已存在 / token 权限不足 / 网络不通"
+        # 组织不存在，退回到个人号
+        warn "heaudit 组织未创建 (HTTP $HTTP_CODE)，退回到 $GH_USER 个人号"
+        CREATE_RESP=$(curl -s -w "\n%{http_code}" \
+            -H "Authorization: token $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github.v3+json" \
+            https://api.github.com/user/repos \
+            -d "{
+                \"name\": \"$REPO_NAME\",
+                \"description\": \"$REPO_DESC\",
+                \"homepage\": \"$REPO_HOMEPAGE\",
+                \"private\": false,
+                \"has_issues\": true,
+                \"has_projects\": false,
+                \"has_wiki\": false
+            }")
+
+        HTTP_CODE=$(echo "$CREATE_RESP" | tail -1)
+        RESP_BODY=$(echo "$CREATE_RESP" | sed '$d')
+
+        if [ "$HTTP_CODE" = "201" ]; then
+            GH_OWNER="$GH_USER"
+            log "GitHub 仓库创建成功: $GH_USER/$REPO_NAME"
+        else
+            warn "GitHub 创建失败 (HTTP $HTTP_CODE): $(echo "$RESP_BODY" | head -c 200)"
+            GH_OWNER=""
+        fi
     fi
 
     # Push
-    if git remote get-url github 2>/dev/null; then
-        git remote set-url github "git@github.com:渐青信息技术工作室/$REPO_NAME.git" 2>/dev/null || \
-        git remote set-url github "https://github.com/渐青信息技术工作室/$REPO_NAME.git"
-    else
-        git remote add github "git@github.com:渐青信息技术工作室/$REPO_NAME.git" 2>/dev/null || \
-        git remote add github "https://github.com/渐青信息技术工作室/$REPO_NAME.git"
+    if [ -n "$GH_OWNER" ]; then
+        GH_URL="git@github.com:$GH_OWNER/$REPO_NAME.git"
+        if git remote get-url github 2>/dev/null; then
+            git remote set-url github "$GH_URL"
+        else
+            git remote add github "$GH_URL"
+        fi
+        log "推送 GitHub..."
+        git push -u github master 2>&1 || warn "GitHub push 失败，检查 SSH key 或网络"
     fi
-    git push -u github master 2>&1 || warn "GitHub push 失败，检查 SSH key 或网络"
 else
-    warn "GITHUB_TOKEN 未设置，跳过 GitHub。设置方法:"
-    warn "  export GITHUB_TOKEN='ghp_xxxxxxxxxxxx'"
+    warn "GITHUB_TOKEN 未设置，跳过 GitHub"
     warn "  获取: https://github.com/settings/tokens → Generate new token → repo"
+    warn "  export GITHUB_TOKEN='ghp_xxxxxxxxxxxx'"
 fi
 
 # ── 2. Gitee ──
@@ -96,25 +131,23 @@ if [ -n "$GITEE_TOKEN" ]; then
     RESP_BODY=$(echo "$CREATE_RESP" | sed '$d')
 
     if [ "$HTTP_CODE" = "201" ]; then
-        GITEE_CLONE_URL=$(echo "$RESP_BODY" | python3 -c "import sys,json; print(json.load(sys.stdin)['ssh_url'])" 2>/dev/null)
-        log "Gitee 仓库创建成功: $GITEE_CLONE_URL"
+        log "Gitee 仓库创建成功: $GITEE_USER/$REPO_NAME"
+        GITEE_URL="git@gitee.com:$GITEE_USER/$REPO_NAME.git"
+        if git remote get-url gitee 2>/dev/null; then
+            git remote set-url gitee "$GITEE_URL"
+        else
+            git remote add gitee "$GITEE_URL"
+        fi
+        log "推送 Gitee..."
+        git push -u gitee master 2>&1 || warn "Gitee push 失败，检查 SSH key 或网络"
     else
         warn "Gitee 创建失败 (HTTP $HTTP_CODE): $(echo "$RESP_BODY" | head -c 200)"
+        warn "可能原因: heaudit 账号尚未注册 https://gitee.com/signup"
     fi
-
-    # Push
-    if git remote get-url gitee 2>/dev/null; then
-        git remote set-url gitee "git@gitee.com:渐青信息技术工作室/$REPO_NAME.git" 2>/dev/null || \
-        git remote set-url gitee "https://gitee.com/渐青信息技术工作室/$REPO_NAME.git"
-    else
-        git remote add gitee "git@gitee.com:渐青信息技术工作室/$REPO_NAME.git" 2>/dev/null || \
-        git remote add gitee "https://gitee.com/渐青信息技术工作室/$REPO_NAME.git"
-    fi
-    git push -u gitee master 2>&1 || warn "Gitee push 失败，检查 SSH key 或网络"
 else
-    warn "GITEE_TOKEN 未设置，跳过 Gitee。设置方法:"
-    warn "  export GITEE_TOKEN='xxxxxxxxxxxxxxxx'"
+    warn "GITEE_TOKEN 未设置，跳过 Gitee"
     warn "  获取: https://gitee.com/profile/personal_access_tokens → 生成新令牌 → projects"
+    warn "  export GITEE_TOKEN='xxxxxxxxxxxxxxxx'"
 fi
 
 # ── 完成 ──
@@ -125,7 +158,12 @@ echo "=============================================="
 echo "  Remotes:"
 git remote -v 2>/dev/null || echo "  (无远程仓库)"
 echo ""
-echo "  Gitee 镜像同步设置（手动）:"
-echo "  https://gitee.com/渐青信息技术工作室/$REPO_NAME → 管理 → 镜像仓库"
-echo "  添加 GitHub 镜像源: git@github.com:渐青信息技术工作室/$REPO_NAME.git"
+echo "  注册清单:"
+echo "    [ ] GitHub: https://github.com/signup → 用户名 zhangshucan"
+echo "    [ ] GitHub 组织: https://github.com/settings/organizations → New → heaudit"
+echo "    [ ] Gitee: https://gitee.com/signup → 用户名 heaudit"
+echo ""
+echo "  Gitee 镜像同步:"
+echo "    仓库创建后 → 管理 → 镜像仓库 → 添加 GitHub 源"
+echo "    git@github.com:heaudit/heaudit.git"
 echo "=============================================="
