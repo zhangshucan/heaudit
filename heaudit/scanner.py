@@ -22,10 +22,13 @@ class Scanner:
         self.audit = AuditTrail()
         self.filter = SyscallFilter()
         self._skipped: list[str] = []
+        self._screenshots_override: str = ""
 
     def scan(self, project_path: str) -> list:
         parser = ProjectParser(project_path)
         config = parser.parse()
+        if self._screenshots_override:
+            config.screenshots = self._screenshots_override
         rules = self.registry.filter_enabled(config.enabled_laws)
         self.audit.clear()
         self._skipped = []

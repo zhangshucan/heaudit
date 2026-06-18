@@ -22,12 +22,16 @@ def main():
 
 @main.command()
 @click.option("--project", "-p", default=".", help="项目路径")
+@click.option("--screenshots", "-s", default=None, help="截图目录（用于GLM-4V视觉合规检查）")
 @click.option("--verbose", "-v", is_flag=True, help="显示法条原文+罚款金额")
 @click.option("--json", "output_json", is_flag=True, help="JSON格式输出")
 @click.option("--sarif", "output_sarif", is_flag=True, help="SARIF格式输出")
-def check(project, verbose, output_json, output_sarif):
+def check(project, screenshots, verbose, output_json, output_sarif):
     """执行合规扫描"""
     scanner = Scanner()
+    if screenshots:
+        import os as _os
+        scanner._screenshots_override = _os.path.abspath(screenshots)
     results = scanner.scan(project)
     passed = [r for r in results if r.passed]
     failed = [r for r in results if not r.passed]

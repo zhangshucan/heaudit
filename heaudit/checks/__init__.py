@@ -26,3 +26,5 @@ def register_builtin_rules(registry: RuleRegistry):
     deep_synthesis.register(registry)
     from heaudit.checks import content_ecology
     content_ecology.register(registry)
+    from heaudit.checks import vision_check
+    vision_check.register(registry)
