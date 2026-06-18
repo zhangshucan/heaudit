@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 测试
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 数据
+data/
+*.db
+*.sqlite3
+
+# 环境
+.env
+*.env.local
+
+# 密钥（绝不提交）
+*.pem
+*_key
+*_secret
+secrets.json*
+*.enc
+
+# OS
+.DS_Store
+Thumbs.db

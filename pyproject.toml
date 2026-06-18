@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heaudit"
+version = "0.1.0"
+description = "河审·全域合规审计引擎 — 微信小程序生态首个开源合规审计工具"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1",
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    "rich>=13.0",
+]
+license = {text = "Apache-2.0"}
+authors = [{name = "渐青信息技术咨询工作室"}]
+keywords = ["compliance", "china", "wechat", "miniapp", "pipl", "audit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+heaudit = "heaudit.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov", "pytest-xdist"]
+saas = ["fastapi>=0.100", "uvicorn>=0.20", "apscheduler>=3.10", "PyJWT>=2.8", "bcrypt>=4.0", "requests>=2.31"]
+server = ["heaudit[saas]"]

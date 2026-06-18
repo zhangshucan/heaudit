@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>河审 Heaudit — 合规仪表盘</title>
+<style>
+:root {
+  --bg: #f5f6fa;
+  --card: #fff;
+  --text: #1a1a2e;
+  --sub: #6b7280;
+  --red: #dc2626;
+  --orange: #f59e0b;
+  --green: #16a34a;
+  --blue: #1a73e8;
+  --border: #e5e7eb;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 14px/1.6 -apple-system, "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar { width: 240px; background: #1e293b; color: #e2e8f0; padding: 24px 0; flex-shrink: 0; }
+.sidebar .logo { padding: 0 20px 24px; font-size: 20px; font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid #334155; margin-bottom: 16px; }
+.sidebar .logo span { color: #60a5fa; }
+.sidebar nav a { display: block; padding: 10px 20px; color: #94a3b8; text-decoration: none; font-size: 14px; transition: .15s; }
+.sidebar nav a:hover, .sidebar nav a.active { color: #fff; background: #334155; }
+
+/* Main */
+.main { flex: 1; padding: 32px; overflow-y: auto; }
+.main h1 { font-size: 24px; margin-bottom: 24px; }
+
+/* Cards row */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 32px; }
+.card { background: var(--card); border-radius: 10px; padding: 20px; box-shadow: var(--shadow); }
+.card .label { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+.card .value { font-size: 32px; font-weight: 700; }
+.card .value.red { color: var(--red); }
+.card .value.green { color: var(--green); }
+.card .value.blue { color: var(--blue); }
+
+/* Projects table */
+.section-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+.table-wrap { background: var(--card); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 600; color: var(--sub); text-transform: uppercase; background: #f9fafb; border-bottom: 1px solid var(--border); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f8fafc; cursor: pointer; }
+tr.selected td { background: #eff6ff; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+.badge.red { background: #fef2f2; color: var(--red); }
+.badge.orange { background: #fffbeb; color: var(--orange); }
+.badge.green { background: #f0fdf4; color: var(--green); }
+.score-bar { width: 80px; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.score-bar .fill { height: 100%; border-radius: 3px; }
+.score-bar .fill.good { background: var(--green); }
+.score-bar .fill.warn { background: var(--orange); }
+.score-bar .fill.bad { background: var(--red); }
+
+/* Detail panel */
+.detail-panel { background: var(--card); border-radius: 10px; box-shadow: var(--shadow); padding: 24px; margin-top: 24px; }
+.detail-panel h3 { margin-bottom: 16px; }
+.detail-panel .empty { color: var(--sub); font-size: 14px; }
+.issue { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.issue:last-child { border-bottom: none; }
+.issue .rule-id { font-weight: 600; }
+.issue .fix { color: var(--blue); font-size: 13px; margin-top: 4px; }
+.issue .law-ref { color: var(--sub); font-size: 12px; }
+
+/* Buttons */
+.btn { display: inline-block; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: .15s; }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: #1557b0; }
+.btn-outline { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+.btn-outline:hover { background: #eff6ff; }
+.btn-danger { background: var(--red); color: #fff; }
+.actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+/* Toast */
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: #fff; font-size: 14px; z-index: 999; animation: slideIn .3s; }
+.toast.success { background: var(--green); }
+.toast.error { background: var(--red); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Responsive */
+@media (max-width: 768px) {
+  body { flex-direction: column; }
+  .sidebar { width: 100%; padding: 12px 16px; }
+  .sidebar nav { display: flex; gap: 8px; }
+  .main { padding: 16px; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">河审 <span>Heaudit</span></div>
+  <nav>
+    <a href="#" class="active" data-page="dashboard">仪表盘</a>
+    <a href="#" data-page="projects">项目管理</a>
+    <a href="#" data-page="templates">合规模板</a>
+    <a href="#" data-page="pricing">定价</a>
+    <a href="#" data-page="account">账户</a>
+  </nav>
+</aside>
+
+<main class="main" id="main"></main>
+
+<div id="toast-container"></div>
+
+<script>
+const API = 'http://localhost:8123';
+let authToken = localStorage.getItem('heaudit_token');
+let currentUser = null;
+
+async function apiAuth(path, opts={}) {
+  const headers = { 'Content-Type': 'application/json', ...opts.headers };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const res = await fetch(API + path, { headers, ...opts });
+  if (res.status === 401) {
+    authToken = null; currentUser = null;
+    localStorage.removeItem('heaudit_token');
+    currentPage = 'login'; refreshPage();
+    throw new Error('登录已过期');
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || '请求失败');
+  }
+  return res.json();
+}
+
+async function api(path, opts={}) {
+  const headers = { 'Content-Type': 'application/json', ...opts.headers };
+  const res = await fetch(API + path, { headers, ...opts });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || '请求失败');
+  }
+  return res.json();
+}
+
+// ── Router ──
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+async function api(path, opts={}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json', ...opts.headers },
+    ...opts
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || '请求失败');
+  }
+  return res.json();
+}
+
+// ── Pages ──
+async function renderDashboard() {
+  let data;
+  try { data = await api('/api/dashboard'); }
+  catch (e) { return '<p style="color:var(--red)">无法连接后端服务。请确保已启动: python -m heaudit.server</p>'; }
+
+  const s = data.summary;
+  const total = s.total_passed + s.total_failed || 1;
+  const score = Math.round(s.total_passed * 100 / total);
+
+  let html = '<h1>合规仪表盘</h1>';
+  html += '<div class="cards">';
+  html += `<div class="card"><div class="label">监控项目</div><div class="value blue">${s.total_projects}</div></div>`;
+  html += `<div class="card"><div class="label">综合评分</div><div class="value ${score >= 80 ? 'green' : score >= 60 ? '' : 'red'}">${score}/100</div></div>`;
+  html += `<div class="card"><div class="label">硬阻断</div><div class="value red">${s.total_hard_blocks}</div></div>`;
+  html += `<div class="card"><div class="label">通过检查项</div><div class="value green">${s.total_passed}</div></div>`;
+  html += '</div>';
+
+  html += '<div class="section-title">项目列表</div><div class="table-wrap"><table>';
+  html += '<thead><tr><th>项目</th><th>类别</th><th>评分</th><th>通过/失败</th><th>硬阻断</th><th>最近扫描</th></tr></thead><tbody>';
+  for (const p of data.projects) {
+    const ps = p.score;
+    const cls = ps >= 80 ? 'green' : ps >= 60 ? 'orange' : 'red';
+    html += `<tr onclick="selectProject('${p.project_id}')" data-pid="${p.project_id}">`;
+    html += `<td><b>${esc(p.name)}</b></td>`;
+    html += `<td>${esc(p.category || '-')}</td>`;
+    html += `<td><span class="score-bar"><span class="fill ${ps >= 80 ? 'good' : ps >= 60 ? 'warn' : 'bad'}" style="width:${ps}%"></span></span> <span class="badge ${cls}">${ps}</span></td>`;
+    html += `<td>${p.passed}/${p.failed + p.passed}</td>`;
+    html += `<td><span class="badge red">${p.hard_blocks}</span></td>`;
+    html += `<td style="color:var(--sub);font-size:13px">${p.last_scan ? p.last_scan.slice(0,16) : '未扫描'}</td>`;
+    html += '</tr>';
+  }
+  html += '</tbody></table></div>';
+  if (data.projects.length === 0) {
+    html += '<p style="margin-top:16px;color:var(--sub)">暂无项目。请先注册项目。</p>';
+  } else {
+    html += '<div class="actions" style="margin-top:16px"><button class="btn btn-primary" onclick="scanAll()">扫描全部项目</button></div>';
+  }
+
+  html += '<div id="detail-panel" class="detail-panel" style="margin-top:24px"><h3>项目详情</h3><p class="empty">点击左侧项目查看详情</p></div>';
+  return html;
+}
+
+async function selectProject(pid) {
+  document.querySelectorAll('tr[data-pid]').forEach(r => r.classList.remove('selected'));
+  document.querySelector(`tr[data-pid="${pid}"]`)?.classList.add('selected');
+  const panel = document.getElementById('detail-panel');
+  if (!panel) return;
+  try {
+    const [proj, scans] = await Promise.all([
+      api(`/api/projects/${pid}`),
+      api(`/api/projects/${pid}/scans?limit=5`)
+    ]);
+    let h = `<h3>${esc(proj.name)}</h3>`;
+    if (proj.latest_scan) {
+      const ls = proj.latest_scan;
+      h += `<p style="margin-bottom:12px">最近扫描: ${ls.started_at?.slice(0,16)} | 评分: <b>${ls.passed * 100 / Math.max(ls.total_rules, 1)}/100</b> | 耗时: ${ls.duration_ms}ms</p>`;
+      const results = await api(`/api/projects/${pid}/scans/${ls.id}`);
+      const hard = results.results.filter(r => !r.passed && r.severity === 'hard_block');
+      const soft = results.results.filter(r => !r.passed && r.severity === 'soft_block');
+      if (hard.length) {
+        h += '<p style="color:var(--red);font-weight:600;margin-top:12px">🔴 硬阻断 (' + hard.length + ')</p>';
+        for (const r of hard) {
+          h += `<div class="issue"><span class="rule-id">${esc(r.rule_id)}</span>: ${esc(r.detail)}`;
+          if (r.fix_hint) h += `<div class="fix">💡 ${esc(r.fix_hint)}</div>`;
+          if (r.law) h += `<div class="law-ref">📜 ${esc(r.law)} ${esc(r.article || '')}</div>`;
+          h += '</div>';
+        }
+      }
+      if (soft.length) {
+        h += '<p style="color:var(--orange);font-weight:600;margin-top:12px">🟡 软阻断 (' + soft.length + ')</p>';
+        for (const r of soft) {
+          h += `<div class="issue"><span class="rule-id">${esc(r.rule_id)}</span>: ${esc(r.detail)}</div>`;
+        }
+      }
+      if (!hard.length && !soft.length) {
+        h += '<p style="color:var(--green)">✅ 全部通过</p>';
+      }
+    } else {
+      h += '<p class="empty">尚未扫描</p>';
+    }
+    h += '<div class="actions"><button class="btn btn-primary" onclick="scanProject(\'' + pid + '\')">立即扫描</button>';
+    h += '<button class="btn btn-outline" onclick="deleteProject(\'' + pid + '\')">删除项目</button></div>';
+    panel.innerHTML = h;
+  } catch(e) {
+    panel.innerHTML = `<h3>错误</h3><p style="color:var(--red)">${esc(e.message)}</p>`;
+  }
+}
+
+async function renderProjects() {
+  let html = '<h1>项目管理</h1>';
+  html += '<div class="card" style="margin-bottom:24px"><h3 style="margin-bottom:12px">注册新项目</h3>';
+  html += '<form onsubmit="registerProject(event)" style="display:flex;gap:8px;flex-wrap:wrap">';
+  html += '<input id="reg-name" placeholder="项目名称" required style="padding:8px;border:1px solid var(--border);border-radius:6px;flex:1;min-width:150px">';
+  html += '<input id="reg-path" placeholder="项目路径 (如 D:/myapp)" required style="padding:8px;border:1px solid var(--border);border-radius:6px;flex:2;min-width:200px">';
+  html += '<select id="reg-category" style="padding:8px;border:1px solid var(--border);border-radius:6px">';
+  html += '<option value="tool">工具</option><option value="ai-mental-health">AI心理健康</option><option value="ai-career">AI职业</option>';
+  html += '<option value="finance">金融</option><option value="local-life">本地生活</option><option value="seo-tool">SEO工具</option>';
+  html += '<option value="ai-health-elderly">AI健康适老</option></select>';
+  html += '<input id="reg-email" placeholder="通知邮箱 (可选)" style="padding:8px;border:1px solid var(--border);border-radius:6px;min-width:180px">';
+  html += '<button type="submit" class="btn btn-primary">注册</button></form></div>';
+  try {
+    const data = await api('/api/projects');
+    html += '<div class="table-wrap"><table><thead><tr><th>名称</th><th>路径</th><th>类别</th><th>最后更新</th><th>操作</th></tr></thead><tbody>';
+    for (const p of data.projects) {
+      html += `<tr><td><b>${esc(p.name)}</b></td><td style="font-size:12px;color:var(--sub)">${esc(p.path)}</td>`;
+      html += `<td>${esc(p.category||'-')}</td><td>${(p.updated_at||'').slice(0,16)}</td>`;
+      html += `<td><button class="btn btn-outline" style="font-size:12px;padding:4px 10px" onclick="scanProject('${p.id}')">扫描</button>`;
+      html += ` <button class="btn btn-danger" style="font-size:12px;padding:4px 10px" onclick="deleteProject('${p.id}')">删除</button></td></tr>`;
+    }
+    html += '</tbody></table></div>';
+    if (data.projects.length === 0) html += '<p style="margin-top:16px;color:var(--sub)">暂无项目</p>';
+  } catch(e) { html += `<p style="color:var(--red)">${esc(e.message)}</p>`; }
+  return html;
+}
+
+async function renderTemplates() {
+  let html = '<h1>合规模板</h1>';
+  try {
+    const data = await api('/api/templates');
+    html += '<div class="table-wrap"><table><thead><tr><th>模板类型</th><th>说明</th><th>输出路径</th><th>操作</th></tr></thead><tbody>';
+    for (const t of data.templates) {
+      html += `<tr><td><b>${esc(t.type)}</b></td><td>${esc(t.description)}</td><td style="font-size:12px;color:var(--sub)">${esc(t.output)}</td>`;
+      html += `<td><button class="btn btn-outline" style="font-size:12px;padding:4px 10px" onclick="generateTemplate('${t.type}')">生成</button></td></tr>`;
+    }
+    html += '</tbody></table></div>';
+    html += '<div class="card" style="margin-top:24px"><h3 style="margin-bottom:12px">生成模板</h3>';
+    html += '<form onsubmit="generateTemplateForm(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">';
+    html += '<div><label style="font-size:12px;color:var(--sub)">模板类型</label><br><select id="tpl-type" style="padding:8px;border:1px solid var(--border);border-radius:6px">';
+    for (const t of data.templates) html += `<option value="${t.type}">${t.type} — ${t.description}</option>`;
+    html += '</select></div>';
+    html += '<div><label style="font-size:12px;color:var(--sub)">项目路径</label><br><input id="tpl-path" placeholder="D:/myapp" required style="padding:8px;border:1px solid var(--border);border-radius:6px"></div>';
+    html += '<button type="submit" class="btn btn-primary">生成</button></form></div>';
+  } catch(e) { html += `<p style="color:var(--red)">${esc(e.message)}</p>`; }
+  return html;
+}
+
+function renderPricing() {
+  return `<h1>定价</h1>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-top:8px">
+
+<div class="card" style="border-top:3px solid var(--green)">
+  <h3 style="margin-bottom:4px">哨兵 · 免费</h3>
+  <div style="font-size:36px;font-weight:700;margin:12px 0">¥0<span style="font-size:16px;color:var(--sub)">/月</span></div>
+  <p style="color:var(--sub);margin-bottom:16px">开源 CLI，永久免费</p>
+  <ul style="list-style:none;padding:0;line-height:2">
+    <li>✅ 本地合规扫描 (62条规则)</li>
+    <li>✅ CLI 命令行</li>
+    <li>✅ JSON/SARIF 输出</li>
+    <li>✅ 4种合规模板生成</li>
+    <li>✅ 信任治理面板</li>
+    <li style="color:var(--sub)">❌ 定时自动扫描</li>
+    <li style="color:var(--sub)">❌ 法规变更推送</li>
+    <li style="color:var(--sub)">❌ 合规趋势面板</li>
+    <li style="color:var(--sub)">❌ 邮件通知</li>
+  </ul>
+  <p style="margin-top:12px;font-size:12px;color:var(--sub)">pip install heaudit</p>
+</div>
+
+<div class="card" style="border-top:3px solid var(--blue);box-shadow:0 4px 20px rgba(26,115,232,.15)">
+  <h3 style="margin-bottom:4px">守望者 · 个人开发者</h3>
+  <div style="font-size:36px;font-weight:700;margin:12px 0">¥99<span style="font-size:16px;color:var(--sub)">/月</span></div>
+  <p style="color:var(--sub);margin-bottom:16px">适合 1-3 个小程序的独立开发者</p>
+  <ul style="list-style:none;padding:0;line-height:2">
+    <li>✅ 哨兵全部功能</li>
+    <li>✅ 每日自动扫描</li>
+    <li>✅ 法规变更邮件通知</li>
+    <li>✅ 30天合规趋势</li>
+    <li>✅ 3个项目监控</li>
+    <li>✅ 邮箱合规报告</li>
+    <li style="color:var(--sub)">❌ 批量项目管理</li>
+    <li style="color:var(--sub)">❌ API 访问</li>
+  </ul>
+  <button class="btn btn-primary" style="width:100%;margin-top:16px" onclick="subscribe('watcher')">开始 14 天免费试用</button>
+</div>
+
+<div class="card" style="border-top:3px solid #7c3aed">
+  <h3 style="margin-bottom:4px">精算师 · 团队/企业</h3>
+  <div style="font-size:36px;font-weight:700;margin:12px 0">¥299<span style="font-size:16px;color:var(--sub)">/月</span></div>
+  <p style="color:var(--sub);margin-bottom:16px">适合 3-20 个小程序的团队</p>
+  <ul style="list-style:none;padding:0;line-height:2">
+    <li>✅ 守望者全部功能</li>
+    <li>✅ 每小时自动扫描</li>
+    <li>✅ 20个项目监控</li>
+    <li>✅ 团队协作 (5席位)</li>
+    <li>✅ REST API 全量访问</li>
+    <li>✅ CI/CD 集成</li>
+    <li>✅ 自定义合规规则</li>
+    <li>✅ 优先客服支持</li>
+  </ul>
+  <button class="btn btn-primary" style="width:100%;margin-top:16px;background:#7c3aed" onclick="subscribe('actuary')">联系我们</button>
+</div>
+
+</div>
+<p style="margin-top:24px;color:var(--sub);font-size:13px;text-align:center">
+  所有价格含税。年付享 8 折。哨兵永久免费，无隐藏收费。<br>
+  定价锚点：一个小程序被下架一天的损失远超 ¥299。这不是开销，是保险。
+</p>`;
+}
+
+// ── Auth Pages ──
+
+function renderLogin() {
+  return `<div style="max-width:420px;margin:40px auto">
+    <div class="card"><h2 style="margin-bottom:16px">登录 / 注册</h2>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button id="tab-login" class="btn btn-primary" onclick="switchLoginTab('login')" style="flex:1">登录</button>
+      <button id="tab-register" class="btn btn-outline" onclick="switchLoginTab('register')" style="flex:1">注册</button>
+    </div>
+    <form id="login-form" onsubmit="doLogin(event)">
+      <input id="login-email" placeholder="邮箱" type="email" required style="width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--border);border-radius:6px">
+      <input id="login-password" placeholder="密码" type="password" required minlength="6" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--border);border-radius:6px">
+      <input id="login-name" placeholder="显示名称 (注册时填写)" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--border);border-radius:6px;display:none">
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:10px">登录</button>
+    </form></div></div>`;
+}
+
+let loginTab = 'login';
+function switchLoginTab(tab) {
+  loginTab = tab;
+  document.getElementById('tab-login').className = tab === 'login' ? 'btn btn-primary' : 'btn btn-outline';
+  document.getElementById('tab-register').className = tab === 'register' ? 'btn btn-primary' : 'btn btn-outline';
+  document.getElementById('login-name').style.display = tab === 'register' ? '' : 'none';
+  document.querySelector('#login-form button').textContent = tab === 'login' ? '登录' : '注册';
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  const display_name = document.getElementById('login-name').value;
+  const endpoint = loginTab === 'login' ? '/api/auth/login' : '/api/auth/register';
+  const body = loginTab === 'login' ? { email, password } : { email, password, display_name };
+  try {
+    const data = await api(endpoint, { method: 'POST', body: JSON.stringify(body) });
+    authToken = data.token;
+    currentUser = data.user;
+    localStorage.setItem('heaudit_token', authToken);
+    toast(loginTab === 'login' ? '登录成功' : '注册成功');
+    currentPage = 'account';
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Account Page ──
+
+async function renderAccount() {
+  if (!authToken) {
+    currentPage = 'login';
+    return await renderLogin();
+  }
+  let html = '<h1>我的账户</h1>';
+  try {
+    const data = await apiAuth('/api/subscription/me');
+    const sub = data.subscription;
+    const reminder = data.renewal_reminder;
+    const tierName = sub.tier === 'sentinel' ? '哨兵' : sub.tier === 'watcher' ? '守望者' : sub.tier === 'actuary' ? '精算师' : sub.tier;
+
+    html += '<div class="card" style="margin-bottom:16px">';
+    html += `<h3>订阅状态</h3><p style="font-size:20px;font-weight:700;margin:8px 0">${tierName}`;
+    const statusBadge = sub.status === 'active' ? '<span class="badge green">已激活</span>'
+      : sub.status === 'trial' ? '<span class="badge green">试用中</span>'
+      : sub.status === 'expired' ? '<span class="badge red">已过期</span>'
+      : '<span class="badge">免费版</span>';
+    html += ` ${statusBadge}</p>`;
+    if (sub.expires_at) html += `<p style="color:var(--sub)">有效期至: ${sub.expires_at.slice(0,10)}</p>`;
+
+    if (sub.tier === 'sentinel' && sub.status !== 'expired') {
+      html += `<p style="margin-top:8px"><button class="btn btn-primary" onclick="startTrial()">开始 14 天免费试用</button></p>`;
+    }
+    if (reminder.show_reminder) {
+      html += `<p style="color:var(--orange);margin-top:8px">${reminder.days_left === 0 ? '今日到期' : reminder.days_left + '天后到期'} — <a href="#" onclick="currentPage='pricing';refreshPage()" style="color:var(--blue)">续费</a></p>`;
+    }
+    html += '</div>';
+
+    // API Keys
+    html += '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:8px">API Keys</h3>';
+    try {
+      const keys = await apiAuth('/api/auth/api-keys');
+      if (keys.api_keys.length === 0) {
+        html += '<p style="color:var(--sub)">暂无 API Key</p>';
+      } else {
+        html += '<table><thead><tr><th>名称</th><th>前缀</th><th>创建时间</th><th>操作</th></tr></thead><tbody>';
+        for (const k of keys.api_keys) {
+          html += `<tr><td>${esc(k.name||'-')}</td><td><code>${esc(k.key_prefix)}...</code></td>`;
+          html += `<td>${(k.created_at||'').slice(0,10)}</td>`;
+          html += `<td><button class="btn btn-danger" style="font-size:12px;padding:3px 8px" onclick="revokeKey('${k.id}')">吊销</button></td></tr>`;
+        }
+        html += '</tbody></table>';
+      }
+    } catch(e) { html += `<p style="color:var(--red)">${esc(e.message)}</p>`; }
+    html += '<button class="btn btn-outline" style="margin-top:8px" onclick="createApiKey()">创建新 API Key</button>';
+    html += '<p style="font-size:12px;color:var(--sub);margin-top:4px">API Key 用于 CLI / SDK 访问，创建后仅显示一次。</p>';
+    html += '</div>';
+
+    // Orders
+    html += '<div class="card"><h3 style="margin-bottom:8px">订单记录</h3>';
+    try {
+      const orders = await apiAuth('/api/pay/orders');
+      if (orders.orders.length === 0) {
+        html += '<p style="color:var(--sub)">暂无订单</p>';
+      } else {
+        html += '<table><thead><tr><th>时间</th><th>档位</th><th>金额</th><th>状态</th></tr></thead><tbody>';
+        for (const o of orders.orders) {
+          const st = o.payment_status === 'paid' ? '<span class="badge green">已支付</span>'
+            : o.payment_status === 'pending' ? '<span class="badge orange">待支付</span>'
+            : '<span class="badge red">已过期</span>';
+          html += `<tr><td>${(o.created_at||'').slice(0,10)}</td><td>${esc(o.tier)}</td><td>¥${(o.amount/100).toFixed(2)}</td><td>${st}</td></tr>`;
+        }
+        html += '</tbody></table>';
+      }
+    } catch(e) { html += `<p style="color:var(--red)">${esc(e.message)}</p>`; }
+    html += '</div>';
+
+  } catch(e) { html += `<p style="color:var(--red)">${esc(e.message)}</p>`; }
+  return html;
+}
+
+async function createApiKey() {
+  const name = prompt('API Key 名称 (可选):', 'CLI');
+  if (name === null) return;
+  try {
+    const data = await apiAuth('/api/auth/api-keys', { method: 'POST', body: JSON.stringify({ name }) });
+    alert('你的 API Key (仅显示一次，请复制保存):\n\n' + data.key);
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function revokeKey(id) {
+  if (!confirm('确定吊销此 API Key？')) return;
+  try {
+    await apiAuth(`/api/auth/api-keys/${id}`, { method: 'DELETE' });
+    toast('API Key 已吊销');
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function startTrial() {
+  try {
+    const data = await apiAuth('/api/subscription/start-trial', { method: 'POST' });
+    toast(`试用已激活！${data.trial_days} 天免费`);
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Payment Flow ──
+
+async function subscribe(tier) {
+  if (!authToken) { currentPage = 'login'; refreshPage(); return; }
+  try {
+    const data = await apiAuth('/api/pay/create-order', { method: 'POST', body: JSON.stringify({ tier }) });
+    if (data.payment_method === 'unavailable') {
+      toast(data.message, 'error');
+      return;
+    }
+    if (data.code_url) {
+      showQrModal(data.order_id, data.code_url);
+    }
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function showQrModal(orderId, codeUrl) {
+  const modal = document.createElement('div');
+  modal.id = 'qr-modal';
+  modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:999';
+  modal.innerHTML = `<div class="card" style="text-align:center;max-width:360px">
+    <h3>微信扫码支付</h3>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(codeUrl)}" style="margin:16px 0" alt="支付二维码">
+    <p style="color:var(--sub);font-size:13px">请使用微信扫描二维码完成支付</p>
+    <p style="color:var(--sub);font-size:12px;margin-top:4px" id="qr-timer">二维码有效期: 2小时</p>
+    <button class="btn btn-outline" style="margin-top:12px" onclick="document.getElementById('qr-modal').remove();clearInterval(window._qrPoll)">取消</button>
+  </div>`;
+  document.body.appendChild(modal);
+  window._qrPoll = setInterval(async () => {
+    try {
+      const data = await apiAuth(`/api/pay/order/${orderId}`);
+      if (data.order.payment_status === 'paid') {
+        clearInterval(window._qrPoll);
+        document.getElementById('qr-modal').remove();
+        toast('支付成功！订阅已激活');
+        currentPage = 'account'; refreshPage();
+      }
+    } catch(e) {}
+  }, 3000);
+}
+
+// ── Actions ──
+async function scanProject(pid) {
+  toast('扫描中...');
+  try {
+    const r = await api(`/api/projects/${pid}/scan`, { method: 'POST' });
+    toast(`扫描完成: ${r.score}/100 (${r.hard_blocks} 硬阻断)`);
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function scanAll() {
+  toast('批量扫描中...');
+  try {
+    const data = await api('/api/projects');
+    let done = 0;
+    for (const p of data.projects) {
+      await api(`/api/projects/${p.id}/scan`, { method: 'POST' });
+      done++;
+    }
+    toast(`${done} 个项目扫描完成`);
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function registerProject(e) {
+  e.preventDefault();
+  const name = document.getElementById('reg-name').value;
+  const path = document.getElementById('reg-path').value;
+  const category = document.getElementById('reg-category').value;
+  const email = document.getElementById('reg-email').value;
+  try {
+    await api('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({ name, path, category, email })
+    });
+    toast('项目已注册');
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function deleteProject(pid) {
+  if (!confirm('确定删除此项目及其所有扫描历史？')) return;
+  try {
+    await api(`/api/projects/${pid}`, { method: 'DELETE' });
+    toast('项目已删除');
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function generateTemplate(type) {
+  const path = prompt('项目路径:', 'D:/');
+  if (!path) return;
+  try {
+    const r = await api(`/api/generate/${type}`, {
+      method: 'POST',
+      body: JSON.stringify({ project_path: path })
+    });
+    toast(`模板已生成: ${r.output}`);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function generateTemplateForm(e) {
+  e.preventDefault();
+  const type = document.getElementById('tpl-type').value;
+  const path = document.getElementById('tpl-path').value;
+  try {
+    const r = await api(`/api/generate/${type}`, {
+      method: 'POST',
+      body: JSON.stringify({ project_path: path })
+    });
+    toast(`模板已生成: ${r.output}`);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Router ──
+let currentPage = 'dashboard';
+const pages = { dashboard: renderDashboard, projects: renderProjects, templates: renderTemplates, pricing: renderPricing, account: renderAccount, login: renderLogin };
+
+async function refreshPage() {
+  document.getElementById('main').innerHTML = await pages[currentPage]();
+  document.querySelectorAll('.sidebar nav a').forEach(a => a.classList.remove('active'));
+  document.querySelector(`[data-page="${currentPage}"]`)?.classList.add('active');
+}
+
+document.querySelectorAll('.sidebar nav a').forEach(a => {
+  a.addEventListener('click', async e => {
+    e.preventDefault();
+    currentPage = a.dataset.page;
+    await refreshPage();
+  });
+});
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Init
+(async function init() {
+  if (authToken) {
+    try {
+      currentUser = (await apiAuth('/api/auth/me')).user;
+    } catch {
+      authToken = null;
+      localStorage.removeItem('heaudit_token');
+    }
+  }
+  refreshPage();
+})();
+</script>
+</body>
+</html>

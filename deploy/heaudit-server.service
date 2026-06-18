@@ -1,0 +1,17 @@
+[Unit]
+Description=河审 Heaudit API
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/heaudit
+Environment=PATH=/opt/heaudit/venv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/heaudit/venv/bin/python -m heaudit.server
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+{
+  "desc": "Heaudit Auto-generated sitemap — 微信小程序页面收录配置",
+  "_generated_by": "heaudit generate template sitemap",
+  "_generated_at": "{{GENERATED_AT}}",
+  "_regulation": "《微信小程序运营规范》搜索接入规则",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "pages/index/index",
+      "params": [],
+      "matching": "exact",
+      "priority": 1
+    },
+    {
+      "action": "allow",
+      "page": "pages/privacy/privacy",
+      "params": [],
+      "matching": "exact",
+      "priority": 2
+    },
+    {
+      "action": "disallow",
+      "page": "*"
+    }
+  ]
+}
