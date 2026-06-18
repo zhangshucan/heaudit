@@ -32,7 +32,7 @@ REPO_TOPICS="compliance,china,wechat,miniapp,pipl,audit,cli,python"
 # ── 账号（可环境变量覆盖） ──
 GH_USER="${GH_USER:-zhangshucan}"      # GitHub 个人号
 GH_ORG="${GH_ORG:-heaudit}"            # GitHub 组织名
-GITEE_USER="${GITEE_USER:-heaudit-tech-studio}"    # Gitee 用户名
+GITEE_USER="${GITEE_USER:-heaudit}"              # Gitee 用户名
 
 log "河审 Heaudit — GitHub + Gitee 仓库初始化"
 
@@ -142,7 +142,7 @@ if [ -n "$GITEE_TOKEN" ]; then
         git push -u gitee master 2>&1 || warn "Gitee push 失败，检查 SSH key 或网络"
     else
         warn "Gitee 创建失败 (HTTP $HTTP_CODE): $(echo "$RESP_BODY" | head -c 200)"
-        warn "可能原因: heaudit-tech-studio 账号尚未注册 https://gitee.com/signup"
+        warn "可能原因: heaudit 账号尚未注册 https://gitee.com/signup"
     fi
 else
     warn "GITEE_TOKEN 未设置，跳过 Gitee"
@@ -161,7 +161,7 @@ echo ""
 echo "  注册清单:"
 echo "    [ ] GitHub: https://github.com/signup → 用户名 zhangshucan"
 echo "    [ ] GitHub 组织: https://github.com/settings/organizations → New → heaudit"
-echo "    [x] Gitee: https://gitee.com/signup → 用户名 heaudit-tech-studio ✅ 已注册"
+echo "    [x] Gitee: https://gitee.com/signup → 用户名 heaudit ✅ 已注册"
 echo ""
 echo "  Gitee 镜像同步:"
 echo "    仓库创建后 → 管理 → 镜像仓库 → 添加 GitHub 源"
