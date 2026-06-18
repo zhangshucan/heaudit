@@ -103,6 +103,7 @@ tr.selected td { background: #eff6ff; }
     <a href="#" data-page="projects">项目管理</a>
     <a href="#" data-page="templates">合规模板</a>
     <a href="#" data-page="pricing">定价</a>
+    <a href="#" data-page="audit">开源审计</a>
     <a href="#" data-page="account">账户</a>
   </nav>
 </aside>
@@ -362,6 +363,142 @@ function renderPricing() {
   所有价格含税。年付享 8 折。哨兵永久免费，无隐藏收费。<br>
   定价锚点：一个小程序被下架一天的损失远超 ¥299。这不是开销，是保险。
 </p>`;
+}
+
+// ── 开源审计 Page ──
+
+async function renderAuditPage() {
+  if (!authToken) { currentPage = 'login'; return await renderLogin(); }
+  let html = '<h1>开源审计</h1>';
+  try {
+    const data = await apiAuth('/api/audit/dashboard');
+    const quotaPct = data.quota_total > 0 ? Math.round(data.quota_used * 100 / data.quota_total) : 0;
+    const quotaColor = quotaPct >= 100 ? 'red' : quotaPct >= 80 ? '' : 'green';
+
+    html += '<div class="cards">';
+    html += `<div class="card"><div class="label">审计项目</div><div class="value blue">${data.total_projects}</div></div>`;
+    html += `<div class="card"><div class="label">总扫描次数</div><div class="value">${data.total_scans}</div></div>`;
+    html += `<div class="card"><div class="label">严重发现</div><div class="value red">${data.total_criticals}</div></div>`;
+    html += `<div class="card"><div class="label">本月配额</div><div class="value ${quotaColor}">${data.quota_used}/${data.quota_total}</div></div>`;
+    html += '</div>';
+
+    if (data.quota_total <= 3) {
+      html += `<p style="margin-bottom:16px;padding:8px 12px;background:#fef2f2;border-radius:6px;color:var(--red);font-size:13px">当前为免费版，每月${data.quota_total}次扫描。超出后返回429。 <a href="#" onclick="currentPage='pricing';refreshPage()" style="color:var(--blue)">升级</a></p>`;
+    }
+
+    html += '<div class="section-title" style="margin-top:16px">审计项目</div>';
+    html += '<div class="actions" style="margin-bottom:12px"><button class="btn btn-primary" onclick="initAuditProject()">注册新项目</button>';
+    html += '<button class="btn btn-outline" style="margin-left:8px" onclick="showAuditCliHint()">CLI 使用说明</button></div>';
+
+    if (data.projects && data.projects.length > 0) {
+      html += '<div class="table-wrap"><table><thead><tr><th>项目名称</th><th>路径</th><th>注册时间</th><th>操作</th></tr></thead><tbody>';
+      for (const p of data.projects) {
+        html += `<tr><td><b>${esc(p.name)}</b></td><td style="font-size:12px;color:var(--sub)">${esc(p.repo_path)}</td>`;
+        html += `<td>${(p.created_at||'').slice(0,10)}</td>`;
+        html += `<td><button class="btn btn-outline" style="font-size:12px;padding:4px 10px" onclick="viewAuditHistory('${p.id}')">历史</button>`;
+        html += ` <button class="btn btn-danger" style="font-size:12px;padding:4px 10px" onclick="deleteAuditProject('${p.id}')">删除</button></td></tr>`;
+      }
+      html += '</tbody></table></div>';
+    } else {
+      html += '<p style="color:var(--sub);margin-top:8px">暂无审计项目。使用 CLI 运行 <code>heaudit audit check --upload</code> 或点击"注册新项目"。</p>';
+    }
+
+    if (data.last_scan) {
+      const ls = data.last_scan;
+      html += '<div class="section-title" style="margin-top:24px">最近扫描</div>';
+      html += '<div class="card">';
+      html += `<p>扫描时间: <b>${(ls.scanned_at||'').slice(0,16)}</b> | 文件数: <b>${ls.files_scanned}</b> | 退出码: <b>${ls.exit_code}</b></p>`;
+      html += `<p>严重: <span style="color:var(--red);font-weight:700">${ls.critical_count}</span> | 警告: <span style="color:var(--orange);font-weight:700">${ls.warning_count}</span> | 提示: ${ls.info_count}</p>`;
+      if (ls.deep_mode) html += '<p style="font-size:12px;color:var(--sub)">深度扫描 (含Git历史)</p>';
+      html += '</div>';
+    }
+
+  } catch(e) {
+    html += `<p style="color:var(--red)">加载失败: ${esc(e.message)}</p>`;
+  }
+  return html;
+}
+
+async function initAuditProject() {
+  const name = prompt('项目名称:', '');
+  if (!name) return;
+  const path = prompt('项目路径 (如 D:/myapp):', '');
+  if (!path) return;
+  try {
+    await apiAuth('/api/audit/scan', {
+      method: 'POST',
+      body: JSON.stringify({ project_name: name, repo_path: path, findings: [] })
+    });
+    toast('项目已注册');
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function viewAuditHistory(projectId) {
+  try {
+    const data = await apiAuth(`/api/audit/history/${projectId}`);
+    let h = `<h3>${esc(data.project.name)} — 扫描历史</h3>`;
+    if (data.scans.length === 0) {
+      h += '<p style="color:var(--sub)">暂无扫描记录</p>';
+    } else {
+      h += '<table><thead><tr><th>时间</th><th>文件</th><th>严重</th><th>警告</th><th>提示</th><th>退出码</th><th>操作</th></tr></thead><tbody>';
+      for (const s of data.scans) {
+        h += `<tr><td>${(s.scanned_at||'').slice(0,16)}</td><td>${s.files_scanned}</td>`;
+        h += `<td style="color:var(--red)">${s.critical_count}</td><td style="color:var(--orange)">${s.warning_count}</td>`;
+        h += `<td>${s.info_count}</td><td>${s.exit_code}</td>`;
+        h += `<td><button class="btn btn-outline" style="font-size:12px;padding:3px 8px" onclick="viewAuditResults(${s.id})">详情</button></td></tr>`;
+      }
+      h += '</tbody></table>';
+    }
+    h += '<div class="actions"><button class="btn btn-outline" onclick="refreshPage()">返回</button></div>';
+    document.getElementById('main').insertAdjacentHTML('beforeend', `<div class="detail-panel" id="audit-detail" style="margin-top:16px">${h}</div>`);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function viewAuditResults(scanId) {
+  try {
+    const data = await apiAuth(`/api/audit/results/${scanId}`);
+    let h = `<h3>扫描结果 #${scanId}</h3>`;
+    h += `<p>时间: ${(data.scan.scanned_at||'').slice(0,16)} | 文件: ${data.scan.files_scanned} | 退出码: ${data.scan.exit_code}</p>`;
+    if (data.findings.length === 0) {
+      h += '<p style="color:var(--green)">无发现问题</p>';
+    } else {
+      for (const f of data.findings) {
+        const sevColor = f.severity === 'critical' ? 'red' : f.severity === 'warning' ? 'orange' : '';
+        h += `<div class="issue"><span class="rule-id" style="color:var(--${sevColor})">[${f.severity}] ${esc(f.detector)}</span>: ${esc(f.file_path)}`;
+        if (f.line_number) h += `:${f.line_number}`;
+        if (f.match) h += `<div style="font-size:12px;color:var(--sub);margin-top:2px">匹配: <code>${esc(f.match.slice(0,80))}</code></div>`;
+        h += '</div>';
+      }
+    }
+    h += '<div class="actions"><button class="btn btn-outline" onclick="refreshPage()">返回</button></div>';
+    document.getElementById('main').insertAdjacentHTML('beforeend', `<div class="detail-panel" id="audit-detail" style="margin-top:16px">${h}</div>`);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function deleteAuditProject(projectId) {
+  if (!confirm('确定删除此审计项目及其所有扫描历史？')) return;
+  try {
+    await apiAuth(`/api/audit/config/${projectId}`, { method: 'DELETE' });
+    toast('审计项目已删除');
+    refreshPage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function showAuditCliHint() {
+  const panel = document.createElement('div');
+  panel.className = 'detail-panel';
+  panel.id = 'audit-cli-hint';
+  panel.style.marginTop = '16px';
+  panel.innerHTML = `<h3>CLI 使用说明</h3>
+    <p style="margin:8px 0"><code>pip install heaudit</code></p>
+    <p style="margin:8px 0"><code>heaudit audit check --path . --upload</code> — 全量扫描并上传结果</p>
+    <p style="margin:8px 0"><code>heaudit audit check --staged-only</code> — 仅扫描暂存区 (pre-commit)</p>
+    <p style="margin:8px 0"><code>heaudit audit check --format sarif > result.sarif</code> — 导出SARIF</p>
+    <p style="margin:8px 0"><code>heaudit audit install</code> — 安装pre-commit钩子</p>
+    <p style="margin:8px 0"><code>heaudit audit init</code> — 生成 .opensource-audit.yml</p>
+    <div class="actions"><button class="btn btn-outline" onclick="document.getElementById('audit-cli-hint').remove()">关闭</button></div>`;
+  document.getElementById('main').appendChild(panel);
 }
 
 // ── Auth Pages ──
@@ -626,7 +763,7 @@ async function generateTemplateForm(e) {
 
 // ── Router ──
 let currentPage = 'dashboard';
-const pages = { dashboard: renderDashboard, projects: renderProjects, templates: renderTemplates, pricing: renderPricing, account: renderAccount, login: renderLogin };
+const pages = { dashboard: renderDashboard, projects: renderProjects, templates: renderTemplates, pricing: renderPricing, audit: renderAuditPage, account: renderAccount, login: renderLogin };
 
 async function refreshPage() {
   document.getElementById('main').innerHTML = await pages[currentPage]();

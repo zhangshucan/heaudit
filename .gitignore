@@ -35,6 +35,26 @@ data/
 secrets.json*
 *.enc
 
+# 备份
+.heaudit-backups/
+
+# 日志
+logs/
+*.log
+
+# 商业/私有代码（不开源）
+heaudit/pay.py
+heaudit/subscription.py
+heaudit/auth.py
+heaudit/server.py
+heaudit/db.py
+heaudit/notify.py
+heaudit/vision.py
+heaudit/store_adapter.py
+
+# Node（如有）
+node_modules/
+
 # OS
 .DS_Store
 Thumbs.db

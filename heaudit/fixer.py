@@ -6,7 +6,8 @@ if sys.platform == "win32":
 import os
 import re
 import shutil
-from datetime import date
+import time
+from datetime import date, datetime, timedelta
 from heaudit.project import ProjectParser
 
 
@@ -19,8 +20,33 @@ class Fixer:
         self.fixed: list[dict] = []
         self.errors: list[dict] = []
         self._backup_dir = os.path.join(project_path, ".heaudit-backups")
+        self._backup_ttl_days = 7
+
+    def _cleanup_backups(self):
+        """清理超过 TTL 的备份文件。"""
+        if not os.path.isdir(self._backup_dir):
+            return
+        cutoff = time.time() - self._backup_ttl_days * 86400
+        removed = 0
+        for root, dirs, files in os.walk(self._backup_dir, topdown=False):
+            for fname in files:
+                fpath = os.path.join(root, fname)
+                try:
+                    if os.path.getmtime(fpath) < cutoff:
+                        os.remove(fpath)
+                        removed += 1
+                except OSError:
+                    pass
+            if not os.listdir(root) and root != self._backup_dir:
+                try:
+                    os.rmdir(root)
+                except OSError:
+                    pass
+        if removed > 0:
+            self._record(self.project.root, "backup_cleanup", f"清理{removed}个过期备份(>{self._backup_ttl_days}天)")
 
     def fix_all(self) -> dict:
+        self._cleanup_backups()
         rules = self.registry.filter_enabled(self.project.enabled_laws)
         fix_map = {
             "no_extreme_words": self._fix_extreme_words,
@@ -75,24 +101,29 @@ class Fixer:
 
     # ── 具体修复函数 ──
 
-    _EXTREME_WORDS_MAP = {
-        "最好": "推荐", "最佳": "优选", "最大": "较大", "最新": "新版",
-        "第一": "领先", "唯一": "独家", "首选": "推荐", "顶级": "高级",
-        "极致": "优秀", "绝对": "相对", "国家级": "专业级",
-        "世界级": "国际水准", "全球首发": "首次发布", "全国第一": "领先",
-        "100%有效": "高有效率", "零风险": "低风险", "保证有效": "经验证",
-        "永久有效": "长期有效",
-    }
+    _EXTREME_WORDS_MAP: dict = None
+
+    @classmethod
+    def _load_extreme_words(cls) -> dict:
+        if cls._EXTREME_WORDS_MAP is not None:
+            return cls._EXTREME_WORDS_MAP
+        import json
+        data_path = os.path.join(os.path.dirname(__file__), "data", "extreme_words.json")
+        with open(data_path, "r", encoding="utf-8") as f:
+            cls._EXTREME_WORDS_MAP = json.load(f)
+        return cls._EXTREME_WORDS_MAP
 
     def _fix_extreme_words(self):
+        word_map = self._load_extreme_words()
         count = 0
         for path in self._scan_files((".vue", ".wxml", ".html", ".md", ".js", ".ts")):
             content = self._read(path)
             modified = content
-            for word, replacement in self._EXTREME_WORDS_MAP.items():
-                if word in modified:
+            for word, replacement in word_map.items():
+                n = modified.count(word)
+                if n > 0:
                     modified = modified.replace(word, replacement)
-                    count += modified.count(replacement) - content.count(replacement)
+                    count += n
             if modified != content:
                 self._write(path, modified)
         if count > 0:

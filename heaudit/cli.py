@@ -11,6 +11,7 @@ from heaudit.template.generator import generate_template, auto_fix, list_templat
 from heaudit.trust.resolver import trust_rank
 from heaudit.trust.lifecycle import LifecycleManager
 from heaudit.diff_bridge import ComplianceDiffBridge
+from heaudit.subscription import TIER_PRICES, TIER_NAMES
 
 
 CATEGORY_DESCRIPTIONS = {
@@ -45,12 +46,17 @@ def init(name, category, project_type, screenshots):
     import yaml
 
     if category is None:
+        choices = [(cat, desc) for cat, desc in CATEGORY_DESCRIPTIONS.items()]
+        max_width = max(len(c) for c in CATEGORY_DESCRIPTIONS)
         click.echo("\n可用类别:")
-        for cat, desc in CATEGORY_DESCRIPTIONS.items():
-            click.echo(f"  {cat:22s} {desc}")
-        click.echo("\n请选择类别（示例: --category local-life）")
-        click.echo("或重新运行: heaudit init --category <类别>")
-        sys.exit(1)
+        for cat, desc in choices:
+            click.echo(f"  {cat:{max_width+2}} {desc}")
+        category = click.prompt(
+            "\n请选择项目类别",
+            type=click.Choice(VALID_CATEGORIES),
+            default="tool",
+            show_choices=True,
+        )
 
     if category not in CATEGORY_DESCRIPTIONS:
         click.echo(f"❌ 无效类别: {category}", err=True)
@@ -116,6 +122,7 @@ def check(project, screenshots, verbose, output_json, output_sarif):
         return
 
     click.echo(f"  通过 {len(passed)} | 硬阻断 {len(hard_blocks)} | 软阻断 {len(soft_blocks)} | 评分 {len(passed)*100//max(len(results),1)}/100")
+    click.echo(f"  ⚠ 免责声明：扫描结果仅供参考，不构成法律意见。河审是辅助自查工具。")
     if verbose:
         sb = scanner.sandbox_status
         click.echo(f"  🛡️ L0: {sb['l0_capability_gate']} | L1: {sb['l1_process_isolation']} | L2: {sb['l2_syscall_filter']} | L3: {sb['l3_audit_trail']}")
@@ -404,7 +411,12 @@ def whoami_cmd(server):
         sub = data.get("subscription", {})
         click.echo(f"📧 邮箱: {user.get('email', 'N/A')}")
         click.echo(f"🏷️  角色: {user.get('role', 'N/A')}")
-        tier_name = {"sentinel": "哨兵(免费)", "watcher": "守望者(¥99/月)", "actuary": "精算师(¥299/月)"}.get(sub.get("tier"), sub.get("tier", "N/A"))
+        tier = sub.get("tier", "")
+        tier_name = TIER_NAMES.get(tier, tier)
+        if tier in TIER_PRICES:
+            tier_name += f"(¥{TIER_PRICES[tier]//100}/月)"
+        elif tier == "sentinel":
+            tier_name += "(免费)"
         click.echo(f"📦 订阅: {tier_name}")
         click.echo(f"📅 状态: {sub.get('status', 'N/A')}")
         if sub.get("expires_at"):
@@ -412,6 +424,183 @@ def whoami_cmd(server):
     except _requests.exceptions.ConnectionError:
         click.echo(f"❌ 无法连接到服务器 {srv}", err=True)
         sys.exit(1)
+
+
+# ── opensource_audit 命令组 ──
+
+@main.group()
+def audit():
+    """开源发布安全审计 — 扫描密钥/PII/商业边界，防止敏感信息泄漏"""
+    pass
+
+
+@audit.command("check")
+@click.option("--path", "-p", default=".", help="项目路径")
+@click.option("--deep", "-d", is_flag=True, help="深度扫描（含Git历史残留检测）")
+@click.option("--staged", "-s", is_flag=True, help="仅扫描暂存区文件（pre-commit快路径）")
+@click.option("--format", "-f", "fmt", type=click.Choice(["human", "json", "markdown", "sarif"]), default="human", help="输出格式")
+@click.option("--upload", is_flag=True, help="上传扫描结果到SaaS仪表盘")
+def audit_check(path, deep, staged, fmt, upload):
+    """执行开源发布安全审计扫描"""
+    import json as _json
+    try:
+        import requests as _requests
+    except ImportError:
+        _requests = None
+
+    from heaudit.opensource.scanner import scan_project, scan_staged_only
+    from heaudit.opensource.reporter import format_report
+
+    project_root = os.path.abspath(path)
+    if staged:
+        result = scan_staged_only(project_root, deep=deep)
+    else:
+        result = scan_project(project_root, deep=deep)
+
+    output = format_report(result, fmt=fmt)
+    click.echo(output)
+
+    if upload:
+        if _requests is None:
+            click.echo("⚠️ 上传需安装 requests: pip install requests", err=True)
+        else:
+            _try_upload_audit(result, path)
+
+    sys.exit(result.exit_code)
+
+
+def _try_upload_audit(result, path):
+    """Upload scan results to SaaS dashboard (findings are sanitized)."""
+    import json as _json
+    import requests as _requests
+    config_dir = os.path.join(os.path.expanduser("~"), ".heaudit")
+    config_path = os.path.join(config_dir, "config.json")
+    config = {}
+    if os.path.exists(config_path):
+        with open(config_path, "r", encoding="utf-8") as f:
+            config = _json.load(f)
+    server = config.get("server", "")
+    api_key = config.get("api_key", "")
+    if not server or not api_key:
+        click.echo("⚠️ 未登录，跳过上传。请先运行: heaudit login")
+        return
+
+    try:
+        payload = {
+            "project_name": os.path.basename(os.path.abspath(path)),
+            "repo_path": os.path.abspath(path),
+            "files_scanned": result.files_scanned,
+            "exit_code": result.exit_code,
+            "critical_count": len(result.criticals),
+            "warning_count": len(result.warnings),
+            "info_count": len(result.infos),
+            "findings": [
+                {
+                    "detector": f.detector,
+                    "severity": f.severity,
+                    "file_path": f.file_path,
+                    "line_number": f.line_number,
+                    "description": f.description,
+                    "evidence": f.evidence,
+                    "recommendation": f.recommendation,
+                }
+                for f in result.findings
+            ],
+        }
+        resp = _requests.post(
+            f"{server}/api/audit/scan",
+            json=payload,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=30,
+        )
+        if resp.status_code == 429:
+            data = resp.json()
+            click.echo(f"⚠️ 扫描配额用尽: {data.get('detail', '本月扫描次数已用完')}")
+            click.echo(f"   升级解锁: {data.get('upgrade_hint', 'heaudit pricing')}")
+        elif resp.status_code == 201:
+            data = resp.json()
+            click.echo(f"📊 结果已上传: {data.get('scan_id', 'N/A')}")
+        elif resp.status_code == 401:
+            click.echo("⚠️ 登录已过期，请重新运行: heaudit login")
+        else:
+            click.echo(f"⚠️ 上传失败 ({resp.status_code})")
+    except Exception:
+        click.echo("⚠️ 上传失败（网络不可达），本地扫描结果不受影响")
+
+
+@audit.command("init")
+@click.option("--path", "-p", default=".", help="项目路径")
+def audit_init(path):
+    """生成 .opensource-audit.yml 开源审计配置"""
+    import yaml
+    project_root = os.path.abspath(path)
+    config_path = os.path.join(project_root, ".opensource-audit.yml")
+    if os.path.exists(config_path):
+        if not click.confirm("⚠️ .opensource-audit.yml 已存在，是否覆盖？"):
+            click.echo("已取消。")
+            return
+
+    config = {
+        "project_type": "public",
+        "private_paths": [],
+        "gitignore_required": ["__pycache__/", ".env", "logs/"],
+        "whitelist": {"ips": ["127.0.0.1"], "domains": ["example.com"], "emails": ["privacy@example.com"], "paths": []},
+    }
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.dump(config, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
+    click.echo(f"✅ 已生成开源审计配置: {config_path}")
+    click.echo(f"\n下一步: heaudit audit check   # 执行审计扫描")
+    click.echo(f"        heaudit audit install # 安装 pre-commit 钩子")
+
+
+@audit.command("install")
+@click.option("--path", "-p", default=".", help="项目路径")
+def audit_install(path):
+    """安装 pre-commit 钩子 — 每次 git commit 前自动审计暂存文件"""
+    from heaudit.opensource.pre_commit import install_pre_commit_hook
+    project_root = os.path.abspath(path)
+    success, message = install_pre_commit_hook(project_root)
+    if success:
+        click.echo(f"✅ {message}")
+        click.echo("   每次 git commit 前将自动扫描暂存文件")
+    else:
+        click.echo(f"❌ {message}", err=True)
+        sys.exit(1)
+
+
+@audit.command("report")
+@click.option("--path", "-p", default=".", help="项目路径")
+def audit_report(path):
+    """查看项目历史审计报告"""
+    from heaudit.opensource.audit_logger import get_audit_stats
+    stats = get_audit_stats()
+    if stats["total_scans"] == 0:
+        click.echo("暂无审计记录。运行 heaudit audit check 开始首次扫描。")
+        return
+
+    click.echo(f"📊 审计日志概览")
+    click.echo(f"   总扫描次数: {stats['total_scans']}")
+    click.echo(f"   近7日问题: {stats['recent_issues']}")
+    click.echo(f"   已审计项目: {len(stats['projects'])}")
+    click.echo("")
+    for proj, proj_stats in sorted(stats["projects"].items()):
+        last = proj_stats.get("last_clean", proj_stats.get("last_critical", "N/A"))
+        last_str = last[:19] if isinstance(last, str) and len(last) >= 19 else str(last)
+        status = "✅" if proj_stats.get("last_clean") else "🔴" if proj_stats.get("last_critical", 0) > 0 else "⚪"
+        click.echo(f"   {status} {proj} — {proj_stats['scans']}次扫描, 最近: {last_str}")
+
+
+@audit.command("rules")
+def audit_rules():
+    """列出所有密钥检测规则"""
+    from heaudit.opensource.detectors import _KEY_PATTERNS
+    click.echo(f"🔑 内置密钥检测规则 ({len(_KEY_PATTERNS)} 条)")
+    click.echo("")
+    for pattern, label in _KEY_PATTERNS:
+        pstr = pattern.pattern[:70] + "…" if len(pattern.pattern) > 70 else pattern.pattern
+        click.echo(f"   • {label}")
+        click.echo(f"     {pstr}")
+        click.echo("")
 
 
 if __name__ == "__main__":

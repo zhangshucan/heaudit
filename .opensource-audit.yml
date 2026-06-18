@@ -1,0 +1,35 @@
+# Heaudit 开源审计配置
+# 此文件可提交到公开仓库（仅包含公开规则）
+project_type: public
+
+exclude_paths:
+  - "tests/"
+
+private_paths:
+  - "heaudit/pay.py"
+  - "heaudit/subscription.py"
+  - "heaudit/auth.py"
+  - "heaudit/server.py"
+  - "heaudit/db.py"
+  - "heaudit/notify.py"
+  - "heaudit/vision.py"
+  - "heaudit/store_adapter.py"
+
+gitignore_required:
+  - "__pycache__/"
+  - ".heaudit-backups/"
+  - "logs/"
+  - ".env"
+  - ".venv/"
+
+whitelist:
+  ips:
+    - "127.0.0.1"
+    - "0.0.0.0"
+  domains:
+    - "example.com"
+    - "github.com"
+    - "gitee.com"
+  emails:
+    - "privacy@example.com"
+  paths: []

@@ -1,11 +1,16 @@
 #!/bin/bash
 # ============================================================================
 # 河审 Heaudit — 一键部署脚本
-# 适用: Ubuntu 22.04 LTS (腾讯云轻量应用服务器 124.223.50.143)
+# 适用: Ubuntu 22.04 LTS
+#
+# 环境变量（部署前设置）:
+#   export SERVER_IP=<your-server-ip>
+#   export SERVER_HOST=<your-server-host>
+#
 # 用法:
-#   1. 上传项目: scp -r D:\heaudit root@124.223.50.143:/opt/heaudit
-#   2. 上传 SDK:  scp -r D:\shared-skills-tools\payment_sdk root@124.223.50.143:/opt/shared-skills-tools/
-#   3. SSH 执行: ssh root@124.223.50.143 "cd /opt/heaudit && sudo bash deploy/deploy.sh"
+#   1. 上传项目: scp -r D:\heaudit root@$SERVER_IP:/opt/heaudit
+#   2. 上传 SDK:  scp -r D:\shared-skills-tools\payment_sdk root@$SERVER_IP:/opt/shared-skills-tools/
+#   3. SSH 执行: ssh root@$SERVER_IP "cd /opt/heaudit && sudo bash deploy/deploy.sh"
 # ============================================================================
 set -euo pipefail
 
@@ -13,6 +18,9 @@ RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 log()  { echo -e "${GREEN}[Heaudit]${NC} $1"; }
 warn() { echo -e "${YELLOW}[Heaudit]${NC} $1"; }
 err()  { echo -e "${RED}[Heaudit]${NC} $1"; exit 1; }
+
+SERVER_IP="${SERVER_IP:-}"
+SERVER_HOST="${SERVER_HOST:-}"
 
 [[ "$EUID" -eq 0 ]] || err "请用 sudo bash deploy/deploy.sh 运行"
 
@@ -35,7 +43,7 @@ apt install -y python3.12 python3.12-venv python3-pip nginx 2>/dev/null || {
 # ---- 2. 验证 SDK ----
 if [ ! -d "$SDK_DIR/payment_sdk" ]; then
     err "支付 SDK 未找到: $SDK_DIR/payment_sdk/
-    请先上传: scp -r D:\\shared-skills-tools\\payment_sdk root@124.223.50.143:$SDK_DIR/"
+    请先上传: scp -r D:\\shared-skills-tools\\payment_sdk root@\$SERVER_IP:$SDK_DIR/"
 fi
 log "支付 SDK 就绪: $SDK_DIR/payment_sdk/"
 
@@ -87,10 +95,11 @@ echo ""
 echo "=============================================="
 echo -e "  ${GREEN}河审 Heaudit — 部署完成${NC}"
 echo "=============================================="
+SERVER_URL="http://${SERVER_IP:-localhost}:$PORT"
 echo "  服务端口: $PORT"
-echo "  健康检查: http://124.223.50.143:$PORT/api/health"
-echo "  Dashboard: http://124.223.50.143:$PORT/dashboard"
-echo "  API 文档: http://124.223.50.143:$PORT/docs"
+echo "  健康检查: $SERVER_URL/api/health"
+echo "  Dashboard: $SERVER_URL/dashboard"
+echo "  API 文档: $SERVER_URL/docs"
 echo ""
 echo "  管理命令:"
 echo "    systemctl status heaudit-server"

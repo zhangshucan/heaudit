@@ -11,8 +11,8 @@
 #   6. bash push-to-remotes.sh
 #
 # 账号规划:
-#   GitHub: zhangshucan (个人) → 创建 heaudit 组织 → 仓库归属 heaudit/heaudit
-#   Gitee:  heaudit (直接注册) → heaudit/heaudit
+#   GitHub: <your-username> → 创建 heaudit 组织 → 仓库归属 heaudit/heaudit
+#   Gitee:  heaudit → heaudit/heaudit
 # ============================================================================
 set -euo pipefail
 
@@ -30,7 +30,7 @@ REPO_HOMEPAGE="https://warmmirrorapp.cn"
 REPO_TOPICS="compliance,china,wechat,miniapp,pipl,audit,cli,python"
 
 # ── 账号（可环境变量覆盖） ──
-GH_USER="${GH_USER:-zhangshucan}"      # GitHub 个人号
+GH_USER="${GH_USER:-}"                # GitHub 用户名（环境变量设置）
 GH_ORG="${GH_ORG:-heaudit}"            # GitHub 组织名
 GITEE_USER="${GITEE_USER:-heaudit}"              # Gitee 用户名
 
@@ -159,7 +159,7 @@ echo "  Remotes:"
 git remote -v 2>/dev/null || echo "  (无远程仓库)"
 echo ""
 echo "  注册清单:"
-echo "    [ ] GitHub: https://github.com/signup → 用户名 zhangshucan"
+echo "    [ ] GitHub: https://github.com/signup → 设置 GH_USER 环境变量"
 echo "    [ ] GitHub 组织: https://github.com/settings/organizations → New → heaudit"
 echo "    [x] Gitee: https://gitee.com/signup → 用户名 heaudit ✅ 已注册"
 echo ""

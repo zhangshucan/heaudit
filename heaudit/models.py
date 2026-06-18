@@ -70,12 +70,13 @@ class CheckResult:
     severity: Severity
     fix_hint: str = ""
     provenance: Optional[Provenance] = None
+    ai_generated: bool = False
 
     def to_dict(self) -> dict:
         d = {
             "rule_id": self.rule_id, "passed": self.passed,
             "detail": self.detail, "severity": self.severity.value,
-            "fix_hint": self.fix_hint,
+            "fix_hint": self.fix_hint, "ai_generated": self.ai_generated,
         }
         if self.provenance:
             d["provenance"] = self.provenance.to_dict()
