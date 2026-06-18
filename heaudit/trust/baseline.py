@@ -9,7 +9,7 @@ from datetime import date
 class BaselineMonitor:
     """行为基线异常检测 — 记录每次扫描指标，偏离超阈值时告警"""
 
-    def __init__(self, threshold_multiplier: float = 15.0):
+    def __init__(self, threshold_multiplier: float = 2.0):
         self.history: list[dict] = []
         self.threshold_multiplier = threshold_multiplier
 

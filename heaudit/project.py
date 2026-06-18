@@ -42,7 +42,10 @@ class ProjectParser:
 
     def parse(self) -> ProjectConfig:
         if not os.path.isfile(self.config_path):
-            raise FileNotFoundError(f".compliance.yml not found in {self.root}")
+            raise FileNotFoundError(
+                f".compliance.yml 未找到于 {self.root}\n"
+                "请运行 heaudit init 初始化项目合规配置。"
+            )
         with open(self.config_path, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
         p = raw.get("project", {})

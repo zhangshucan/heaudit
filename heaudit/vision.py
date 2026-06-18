@@ -15,11 +15,30 @@ def _load_api_key() -> str:
     if not os.path.exists(vault_path):
         raise FileNotFoundError(
             "未找到密钥库。请先配置智谱 API key:\n"
-            "  python D:/shared-skills-tools/store_secret.py ZHIPU_API_KEY"
+            "  1. 注册 https://open.bigmodel.cn\n"
+            "  2. python shared-skills-tools/store_secret.py ZHIPU_API_KEY"
         )
+
+    tools_dir = os.environ.get(
+        "SHARED_TOOLS_DIR",
+        os.path.join(os.path.dirname(__file__), "..", "..", "shared-skills-tools"),
+    )
+    decrypt_script = os.path.join(tools_dir, "decrypt_secrets.py")
+    store_script = os.path.join(tools_dir, "store_secret.py")
+
+    if not os.path.isfile(decrypt_script):
+        alt = os.path.join("D:", "shared-skills-tools", "decrypt_secrets.py")
+        if os.path.isfile(alt):
+            decrypt_script = alt
+        else:
+            raise FileNotFoundError(
+                f"未找到解密脚本: {decrypt_script}\n"
+                "设置环境变量 SHARED_TOOLS_DIR 指向共享工具目录"
+            )
+
     import subprocess
     result = subprocess.run(
-        ["python", "D:/shared-skills-tools/decrypt_secrets.py", "ZHIPU_API_KEY"],
+        ["python", decrypt_script, "ZHIPU_API_KEY"],
         capture_output=True, text=True, timeout=10,
     )
     if result.returncode != 0:

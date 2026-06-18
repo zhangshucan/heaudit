@@ -13,11 +13,79 @@ from heaudit.trust.lifecycle import LifecycleManager
 from heaudit.diff_bridge import ComplianceDiffBridge
 
 
+CATEGORY_DESCRIPTIONS = {
+    "ai-mental-health": "AI心理健康（需遵守PIPL+AI法规+未成年人保护）",
+    "ai-career": "AI职业服务（需遵守PIPL+AI法规+未成年人保护）",
+    "ai-health-elderly": "AI银发健康（需遵守PIPL+AI法规+老年人保护+未成年人保护）",
+    "finance": "金融服务（需遵守PIPL+广告法+消费者权益+税法）",
+    "local-life": "本地生活（需遵守PIPL+广告法+消费者权益）",
+    "seo-tool": "SEO工具（需遵守PIPL+广告法）",
+    "tool": "通用工具（需遵守PIPL+微信规则）",
+}
+
+VALID_CATEGORIES = list(CATEGORY_DESCRIPTIONS.keys())
+
+
 @click.group()
 @click.version_option(version="0.1.0", prog_name="heaudit")
 def main():
     """河审·全域合规审计引擎 — 微信小程序合规检查工具"""
     pass
+
+
+@main.command()
+@click.option("--name", "-n", prompt=True, help="项目名称")
+@click.option("--category", "-c", default=None,
+              help=f"项目类别 ({'/'.join(VALID_CATEGORIES)})")
+@click.option("--type", "-t", "project_type", default="wechat-miniapp",
+              help="项目类型（默认: wechat-miniapp）")
+@click.option("--screenshots", "-s", default="", help="截图目录（可选）")
+def init(name, category, project_type, screenshots):
+    """初始化项目合规配置 — 生成 .compliance.yml"""
+    import yaml
+
+    if category is None:
+        click.echo("\n可用类别:")
+        for cat, desc in CATEGORY_DESCRIPTIONS.items():
+            click.echo(f"  {cat:22s} {desc}")
+        click.echo("\n请选择类别（示例: --category local-life）")
+        click.echo("或重新运行: heaudit init --category <类别>")
+        sys.exit(1)
+
+    if category not in CATEGORY_DESCRIPTIONS:
+        click.echo(f"❌ 无效类别: {category}", err=True)
+        click.echo(f"可用类别: {', '.join(VALID_CATEGORIES)}", err=True)
+        sys.exit(1)
+
+    target_dir = os.path.abspath(".")
+    config_path = os.path.join(target_dir, ".compliance.yml")
+
+    if os.path.exists(config_path):
+        click.echo(f"⚠️ .compliance.yml 已存在: {config_path}")
+        if not click.confirm("是否覆盖？"):
+            click.echo("已取消。")
+            return
+
+    config = {
+        "project": {
+            "name": name,
+            "type": project_type,
+            "category": category,
+        },
+        "rules": {},
+        "trust": {"min_trust_level": "L1"},
+    }
+    if screenshots:
+        config["project"]["screenshots"] = screenshots
+
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.dump(config, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
+
+    click.echo(f"\n✅ 已生成合规配置: {config_path}")
+    click.echo(f"   项目: {name}")
+    click.echo(f"   类别: {category} — {CATEGORY_DESCRIPTIONS[category]}")
+    click.echo(f"\n下一步: heaudit check    # 执行合规扫描")
+    click.echo(f"        heaudit fix --auto  # 自动修复合规问题")
 
 
 @main.command()

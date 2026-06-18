@@ -33,7 +33,8 @@ from heaudit.pay import create_wechat_order, verify_wechat_signature, query_wech
 from heaudit.subscription import (start_trial, activate_subscription,
                                    check_subscription_access, cancel_subscription,
                                    get_renewal_reminder, get_expiring_soon,
-                                   admin_activate, TIER_NAMES, TIER_FEATURES)
+                                   admin_activate, TIER_NAMES, TIER_FEATURES,
+                                   TIER_PRICES, TIER_PRICES_YEARLY)
 
 app = None
 if FastAPI:
@@ -403,7 +404,7 @@ def create_order(request: Request, req: CreateOrderRequest):
                                    wechat_out_trade_no=result.get("out_trade_no"))
         raise HTTPException(500, f"微信支付下单失败: {result['error']}")
 
-    amount = req.amount if hasattr(req, 'amount') else 0
+    amount = TIER_PRICES_YEARLY.get(req.tier) if req.yearly else TIER_PRICES.get(req.tier, 0)
     order_id = db.create_order(user["sub"], req.tier, amount, "wechat_native",
                                wechat_out_trade_no=result["out_trade_no"],
                                wechat_code_url=result.get("code_url"))
@@ -442,8 +443,10 @@ async def wechat_callback(request: Request):
             activate_subscription(db, order["user_id"], order["id"])
         elif trade_state in ("CLOSED", "REVOKED", "PAYERROR"):
             db.update_order(order["id"], payment_status="expired")
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[WARN] 微信回调处理异常: {e}", file=sys.stderr)
+        import traceback
+        traceback.print_exc(file=sys.stderr)
     return {"code": "SUCCESS", "message": "OK"}
 
 
@@ -551,8 +554,8 @@ def _renewal_reminder_loop():
                         "订阅即将到期",
                         f"{user['email']} 的 {TIER_NAMES.get(sub['tier'], sub['tier'])} 订阅将在 {sub['expires_at'][:10]} 到期。"
                     )
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[WARN] 续费提醒检查异常: {e}", file=sys.stderr)
 
 
 def start_server(host: str = "0.0.0.0", port: int = 8123):

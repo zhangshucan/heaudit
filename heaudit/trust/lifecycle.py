@@ -36,8 +36,6 @@ class LifecycleManager:
             return "expired"
         if rule.provenance and rule.provenance.is_stale(90):
             return "expiring_soon"
-        if rule.provenance and rule.provenance.is_stale(30):
-            return "expiring_soon"
         return "active"
 
     def auto_degrade(self, rule: Rule) -> Rule:

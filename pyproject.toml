@@ -14,7 +14,7 @@ dependencies = [
     "rich>=13.0",
 ]
 readme = "README.md"
-license = {text = "AGPL-3.0"}
+license = "AGPL-3.0"
 authors = [{name = "渐青信息技术工作室"}]
 keywords = ["compliance", "china", "wechat", "miniapp", "pipl", "audit", "cli"]
 classifiers = [
@@ -22,7 +22,7 @@ classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: Legal Industry",
-    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "License :: OSI Approved :: GNU Affero General Public License v3 (AGPLv3)",
     "Natural Language :: Chinese (Simplified)",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.12",
@@ -39,6 +39,9 @@ Issues = "https://github.com/heaudit/heaudit/issues"
 
 [project.scripts]
 heaudit = "heaudit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["heaudit", "heaudit.*"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0", "pytest-cov", "pytest-xdist"]

@@ -108,6 +108,6 @@ pytest tests/ -v
 
 ## 许可证
 
-Apache License 2.0 — 详见 [LICENSE](LICENSE)
+GNU Affero General Public License v3.0 (AGPL-3.0) — 详见 [LICENSE](LICENSE)
 
 Copyright 2026 渐青信息技术工作室
