@@ -64,7 +64,7 @@ class TestProvenance:
         )
         d = p.to_dict()
         assert d["law"] == "个人信息保护法"
-        assert d["verified_by"] == "渐青工作室"
+        assert d["verified_by"] == "张树灿"
 
 
 class TestCapability:

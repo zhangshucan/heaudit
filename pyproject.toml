@@ -15,7 +15,7 @@ dependencies = [
 ]
 readme = "README.md"
 license = "AGPL-3.0"
-authors = [{name = "渐青信息技术工作室"}]
+authors = [{name = "张树灿 (zhangshucan)"}]
 keywords = ["compliance", "china", "wechat", "miniapp", "pipl", "audit", "cli"]
 classifiers = [
     "Development Status :: 3 - Alpha",

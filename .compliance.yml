@@ -26,5 +26,5 @@ rules:
 
 trust:
   baseline:
-    author: 渐青信息技术工作室
+    author: 张树灿 (zhangshucan)
     repo: https://github.com/heaudit/heaudit

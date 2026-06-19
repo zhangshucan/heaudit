@@ -42,7 +42,7 @@ class Provenance:
     last_verified: str
     effective_date: str = ""
     regulator: str = ""
-    verified_by: str = "渐青工作室"
+    verified_by: str = "张树灿"
     verification_method: str = "manual_review"
 
     def is_stale(self, days_threshold: int = 90) -> bool:
