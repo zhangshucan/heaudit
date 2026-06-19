@@ -683,7 +683,7 @@ class TestChinaKeyPatterns:
 
     @pytest.mark.parametrize("line,label", [
         ('AK = "LTAIabcdefghijklmnop"', "阿里云 AccessKey ID"),
-        ('SECRET_ID = "AKIDabcdefghijklmnopqrstuvwxyz123456"', "腾讯云 SecretId"),
+        ('SECRET_ID = "AKID_TEST_FAKE_KEY_FOR_TESTING_ONLY_1234"', "腾讯云 SecretId"),
         ('KEY = "JDC_abcdefghijklmnopqrst"', "京东云 AccessKey"),
         ('AK = "AKLTabcdefghijklmnopqrst"', "火山引擎 AccessKey"),
         ('KEY = "UC_abcdefghijklmnopqrst"', "UCloud AccessKey"),
