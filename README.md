@@ -1,8 +1,8 @@
 # 河审 Heaudit — 全域合规审计引擎
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-47%2F47-brightgreen.svg)](tests/)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-226%2F226-brightgreen.svg)](tests/)
 
 中国首个开源微信小程序合规检查工具。一条命令扫描整个项目，输出硬阻断/软阻断/评分，每条规则附带法条原文和罚款金额。
 

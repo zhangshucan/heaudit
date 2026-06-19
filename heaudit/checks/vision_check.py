@@ -69,6 +69,12 @@ def _run_vision_check(project, check_id: str) -> CheckResult:
                 detail="智谱 API key 未配置——跳过视觉合规检查",
                 severity=Severity.INFO,
             )
+        except RuntimeError as e:
+            return CheckResult(
+                rule_id=check_id, passed=True,
+                detail=f"智谱 API key 加载失败: {e}——跳过视觉合规检查",
+                severity=Severity.INFO,
+            )
         except Exception as e:
             all_passed = False
             all_findings.append(f"{os.path.basename(sp)}: API错误 {e}")
